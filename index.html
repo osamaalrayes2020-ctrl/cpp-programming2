@@ -104,6 +104,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .ms-say{font-size:15px;line-height:1.7;background:#fff;border-radius:10px;padding:8px 10px;border-right:5px solid #0369a1;color:#251f21;min-height:44px}
 .ms-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ms-chip{border:2px solid #251f21;background:#fff;color:#251f21;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700}.ms-chip.on{background:#0369a1;color:#fff;border-color:#0369a1}
 .ms-ctl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ms-ctl .cs-btn{flex:1 1 40%}
+.ms-box.alias{border-color:#15803d;background:#e8f6ec}.ms-box.alias .ms-sub{color:#166534}
 </style></head><body><div style="position:sticky;top:0;z-index:99;background:#2b3a4a;color:#fff;text-align:center;padding:8px;font-size:14px"><a style="color:#7fd1ff" href="part2.html">الجزء الثاني: Ch15–Ch17 (وراثة، استثناءات، عودية) ←</a></div><div id="app"></div><script>/* Mini C++ subset interpreter (offline). Works in browser and node. */
 (function (root) {
 'use strict';
@@ -1254,6 +1255,58 @@ function mount(el, DATA, E) {
         })() }
     ]
   };
+  MEM['9.3'] = [
+    { id: 'm93a', title: 'Object وConstructor: مين بينادي مين؟', code: ['class Box { public:', '  int w, h;', '  Box() : w(1), h(1) {}', '  Box(int a, int b) : w(a), h(b) {}', '  int area() { return w * h; }', '};', 'int main() {', '  Box a;', '  Box b(3, 4);', '  a.w = 5;', '  cout << a.area() << " " << b.area();', '}'],
+      steps: (() => {
+        const A = (w, h) => [mb('a.w', 'int', w, '0x1000'), mb('a.h', 'int', h, '0x1004')], B = [mb('b.w', 'int', '3', '0x1008'), mb('b.h', 'int', '4', '0x100C')];
+        return [
+          { l: 8, s: 'Box a بدون أقواس: بينادي الـ default constructor (سطر 3). الـ object إلو حقلين: w و h، وبيبدأوا بـ 1 و 1.', st: [MF('main', A('1', '1'))], hp: [], o: '' },
+          { l: 9, s: 'Box b(3, 4): بينادي الـ constructor اللي بأخد رقمين (سطر 4). w = 3 و h = 4 عن طريق initialization list.', st: [MF('main', A('1', '1').concat(B))], hp: [], o: '' },
+          { l: 10, s: 'a.w = 5: بنغيّر حقل w في object a بس. b ما تأثر.', st: [MF('main', A('5', '1').concat(B))], hp: [], o: '' },
+          { l: 11, s: 'a.area() = 5 * 1 = 5 و b.area() = 3 * 4 = 12. بيطبع: 5 12.', st: [MF('main', A('5', '1').concat(B))], hp: [], o: '5 12' }];
+      })() }
+  ];
+  MEM['10.1'] = [
+    { id: 'm101a', title: 'Reference: اسم تاني لنفس الصندوق', code: ['void inc(int& n) {', '  n = n + 1;', '}', 'int main() {', '  int x = 5;', '  int& r = x;', '  r = 7;', '  inc(x);', '  cout << x << " " << r;', '}'],
+      steps: (() => {
+        const X = (v) => mb('x', 'int', v, '0x1000'), R = (v) => mb('r', 'int&', v, '0x1000', '=x'), N = (v) => mb('n', 'int&', v, '0x1000', '=x');
+        return [
+          { l: 5, s: 'x = 5.', st: [MF('main', [X('5')])], hp: [], o: '' },
+          { l: 6, s: 'int& r = x: r مش صندوق جديد. هو اسم تاني لنفس صندوق x، ولهيك إلو نفس العنوان 0x1000.', st: [MF('main', [X('5'), R('5')])], hp: [], o: '' },
+          { l: 7, s: 'r = 7: بنكتب في نفس الصندوق، فـ x كمان صار 7.', st: [MF('main', [X('7'), R('7')])], hp: [], o: '' },
+          { l: 8, s: 'inc(x): البارامتر n هو reference. ما انعملت نسخة، n اسم تاني لـ x (نفس 0x1000).', st: [MF('main', [X('7'), R('7')]), MF('inc', [N('7')])], hp: [], o: '' },
+          { l: 2, s: 'n = n + 1: الصندوق الواحد صار 8، فـ x و r و n كلهم بيشوفوا 8.', st: [MF('main', [X('8'), R('8')]), MF('inc', [N('8')])], hp: [], o: '' },
+          { l: 3, s: 'خلصت inc: إطارها انمسح. x لسا 8 لأن التعديل صار على الأصل.', st: [MF('main', [X('8'), R('8')])], hp: [], o: '' },
+          { l: 9, s: 'x و r نفس الصندوق: 8 8.', st: [MF('main', [X('8'), R('8')])], hp: [], o: '8 8' }];
+      })() }
+  ];
+  MEM['11.3'] = [
+    { id: 'm113a', title: 'new / delete على object', code: ['// Box فيه w و h و area()', 'int main() {', '  Box* p = new Box(2, 5);', '  p->w = 3;', '  cout << p->area() << " ";', '  delete p;', '  p = nullptr;', '  cout << (p == nullptr);', '}'],
+      steps: (() => {
+        const P = (v, t) => mb('p', 'Box*', v, '0x1000', t), H = (w, d) => [mb('h0', 'int', w, '0x5000', null, 'obj.w', d), mb('h1', 'int', d ? 'محذوف' : '5', '0x5004', null, 'obj.h', d)];
+        return [
+          { l: 3, s: 'new Box(2, 5) بيحجز الـ object كامل في الـ heap (w و h) وبينادي الـ constructor. p بيخزّن عنوانه 0x5000.', st: [MF('main', [P('0x5000', 'h0')])], hp: H('2'), o: '' },
+          { l: 4, s: 'p->w = 3 يعني (*p).w = 3: روح للـ object وغيّر w.', st: [MF('main', [P('0x5000', 'h0')])], hp: H('3'), o: '' },
+          { l: 5, s: 'p->area() = 3 * 5 = 15. بيطبع 15 وبعده فراغ.', st: [MF('main', [P('0x5000', 'h0')])], hp: H('3'), o: '15 ' },
+          { l: 6, s: 'delete p: الـ object انمسح من الـ heap. p لسا فيه 0x5000 لكنه معلّق، ممنوع تستخدمه.', st: [MF('main', [P('0x5000', 'h0')])], hp: H('محذوف', true), o: '15 ' },
+          { l: 7, s: 'p = nullptr: p ما عاد يشير لأي شي.', st: [MF('main', [P('nullptr')])], hp: [], o: '15 ' },
+          { l: 8, s: 'p == nullptr صح، فبيطبع 1.', st: [MF('main', [P('nullptr')])], hp: [], o: '15 1' }];
+      })() }
+  ];
+  MEM['11.4'] = [
+    { id: 'm114a', title: 'Shallow copy: الاتنين على نفس الـ heap', code: ['class Num {', 'public:', '  int* d;', '  Num(int v) { d = new int(v); }', '};', 'int main() {', '  Num a(4);', '  Num b = a;', '  *b.d = 9;', '  cout << *a.d << " " << *b.d;', '}'],
+      steps: [
+        { l: 7, s: 'a.d بيشير على صندوق heap فيه 4 (0x5000).', st: [MF('main', [mb('a.d', 'int*', '0x5000', '0x1000', 'h0')])], hp: [mb('h0', 'int', '4', '0x5000', null, 'heap')], o: '' },
+        { l: 8, s: 'Num b = a: ما في copy constructor عندنا، فالنسخة الافتراضية (shallow) بتنسخ العنوان بس. b.d كمان بيشير على 0x5000. ما انعمل صندوق جديد.', st: [MF('main', [mb('a.d', 'int*', '0x5000', '0x1000', 'h0'), mb('b.d', 'int*', '0x5000', '0x1008', 'h0')])], hp: [mb('h0', 'int', '4', '0x5000', null, 'heap')], o: '' },
+        { l: 9, s: '*b.d = 9: الكتابة بتروح لنفس الصندوق، فـ a كمان بيشوف 9.', st: [MF('main', [mb('a.d', 'int*', '0x5000', '0x1000', 'h0'), mb('b.d', 'int*', '0x5000', '0x1008', 'h0')])], hp: [mb('h0', 'int', '9', '0x5000', null, 'heap')], o: '' },
+        { l: 10, s: '*a.d و *b.d نفس الصندوق: 9 9. (ولو كل واحد عمل delete، بينحذف مرتين: كارثة.)', st: [MF('main', [mb('a.d', 'int*', '0x5000', '0x1000', 'h0'), mb('b.d', 'int*', '0x5000', '0x1008', 'h0')])], hp: [mb('h0', 'int', '9', '0x5000', null, 'heap')], o: '9 9' }] },
+    { id: 'm114b', title: 'Deep copy: copy constructor بيعمل صندوق جديد', code: ['class Num {', 'public:', '  int* d;', '  Num(int v) { d = new int(v); }', '  Num(const Num& o) { d = new int(*o.d); }', '};', 'int main() {', '  Num a(4);', '  Num b = a;', '  *b.d = 9;', '  cout << *a.d << " " << *b.d;', '}'],
+      steps: [
+        { l: 8, s: 'a.d بيشير على صندوق heap فيه 4 (0x5000).', st: [MF('main', [mb('a.d', 'int*', '0x5000', '0x1000', 'h0')])], hp: [mb('h0', 'int', '4', '0x5000', null, 'heap a')], o: '' },
+        { l: 9, s: 'Num b = a بينادي copy constructor (سطر 5): new int(*o.d) بيحجز صندوق جديد 0x5004 وبينسخ القيمة 4. b.d بيشير عليه. هاي deep copy.', st: [MF('main', [mb('a.d', 'int*', '0x5000', '0x1000', 'h0'), mb('b.d', 'int*', '0x5004', '0x1008', 'h1')])], hp: [mb('h0', 'int', '4', '0x5000', null, 'heap a'), mb('h1', 'int', '4', '0x5004', null, 'heap b')], o: '' },
+        { l: 10, s: '*b.d = 9: بيكتب في صندوق b بس. صندوق a ما تغيّر.', st: [MF('main', [mb('a.d', 'int*', '0x5000', '0x1000', 'h0'), mb('b.d', 'int*', '0x5004', '0x1008', 'h1')])], hp: [mb('h0', 'int', '4', '0x5000', null, 'heap a'), mb('h1', 'int', '9', '0x5004', null, 'heap b')], o: '' },
+        { l: 11, s: '*a.d = 4 و *b.d = 9. بيطبع: 4 9.', st: [MF('main', [mb('a.d', 'int*', '0x5000', '0x1000', 'h0'), mb('b.d', 'int*', '0x5004', '0x1008', 'h1')])], hp: [mb('h0', 'int', '4', '0x5000', null, 'heap a'), mb('h1', 'int', '9', '0x5004', null, 'heap b')], o: '4 9' }] }
+  ];
   function memView(M) {
     const w = h('div', { class: 'ms' });
     let cur = 0, predict = false, picked = new Set(), pending = false, score = [0, 0];
@@ -1265,15 +1318,15 @@ function mount(el, DATA, E) {
     const codeEl = h('div', { class: 'ms-code', dir: 'ltr' }); const lines = M.code.map((c, i) => { const d = h('div', { class: 'ms-ln' }, h('span', { class: 'ms-no' }, String(i + 1)), h('code', null, c)); codeEl.append(d); return d; });
     const mem = h('div', { class: 'ms-mem' }), say = h('div', { class: 'ms-say' }), outEl = h('div', { class: 'ms-out', dir: 'ltr' }), pq = h('div', { class: 'ms-pq' }), cnt = h('div', { class: 'ms-cnt' });
     function box(x, fl, tags, ch) {
-      let val = x.v, sub = null; const tgt = x.p ? (flat(shown)[x.p]) : null;
-      if (x.p) sub = tgt && !tgt.dead ? '↳ بيشير على ' + tgt.n : '⚠ ما بيشير لشي صالح';
-      return h('div', { class: 'ms-box' + (x.p ? ' ptr' : '') + (ch ? ' chg' : '') + (x.dead ? ' dead' : '') + (tags.length ? ' tgt' : '') },
+      const al = x.p && x.p[0] === '='; let val = x.v, sub = null; const tgt = x.p ? (flat(shown)[al ? x.p.slice(1) : x.p]) : null;
+      if (x.p) sub = al ? '≡ اسم تاني لـ ' + (tgt ? tgt.n : '?') : (tgt && !tgt.dead ? '↳ بيشير على ' + tgt.n : '⚠ ما بيشير لشي صالح');
+      return h('div', { class: 'ms-box' + (x.p ? (al ? ' alias' : ' ptr') : '') + (ch ? ' chg' : '') + (x.dead ? ' dead' : '') + (tags.length ? ' tgt' : '') },
         h('div', { class: 'ms-n', dir: 'ltr' }, x.n, h('small', { dir: 'ltr' }, ' ' + x.t)), h('div', { class: 'ms-v', dir: 'ltr' }, val), sub ? h('div', { class: 'ms-sub' }, sub) : null, h('div', { class: 'ms-a', dir: 'ltr' }, x.a), tags.length ? h('div', { class: 'ms-tag' }, '◀ ' + tags.join('، ')) : null);
     }
     let shown = empty;
     function draw(stp, prevS, mark) {
       shown = stp; const ch = mark ? changed(prevS, stp) : [];
-      const refs = {}; Object.values(flat(stp)).forEach(x => { if (x.p) (refs[x.p] = refs[x.p] || []).push(x.n); });
+      const refs = {}; Object.values(flat(stp)).forEach(x => { if (x.p) { const k = x.p[0] === '=' ? x.p.slice(1) : x.p; (refs[k] = refs[k] || []).push(x.n); } });
       mem.textContent = '';
       const stack = h('div', { class: 'ms-area' }, h('div', { class: 'ms-ah' }, 'Stack')); stp.st.slice().reverse().forEach(f => { const fr = h('div', { class: 'ms-frame' }, h('div', { class: 'ms-fh' }, 'إطار ' + f.f)); f.b.forEach(x => fr.append(box(x, f, refs[x.i] || [], ch.indexOf(x.i) >= 0))); stack.append(fr); });
       const heap = h('div', { class: 'ms-area heap' }, h('div', { class: 'ms-ah' }, 'Heap')); if (!stp.hp.length) heap.append(h('div', { class: 'ms-empty' }, 'فاضي')); stp.hp.forEach(x => heap.append(box(x, null, refs[x.i] || [], ch.indexOf(x.i) >= 0)));
