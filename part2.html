@@ -74,6 +74,14 @@ html,body{max-width:100%;overflow-x:hidden}
 .cs-tabs{flex-wrap:wrap}.cs-tab{flex:1 1 28%;min-width:0}
 .cs-h1,.cs-sub,.cs-unit-t,.cs-p{overflow-wrap:anywhere}
 .cs-pre,.cs-code,.cs-out,.cells{max-width:100%}
+
+.cs-intro{background:#eaf6ee!important;border:1px solid #9fd3b0!important;color:#251f21}
+.cs-intro-t{color:#14532d!important}
+.cs-intro .cs-p{color:#251f21;font-size:15.5px;line-height:1.85}
+.cs-recall{background:#f1ecfb!important;border:1px solid #c9b8f0!important;color:#251f21}
+.cs-recall-t{color:#4c2a9a!important}
+.cs-recall .cs-p{color:#251f21}
+.qa-det{margin:6px 0;border:1px dashed #c9c2b3;border-radius:10px;padding:6px 10px;background:#fff}.qa-det summary{cursor:pointer;font-weight:700;color:#585254}
 </style></head><body><div style="position:sticky;top:0;z-index:99;background:#2b3a4a;color:#fff;text-align:center;padding:8px;font-size:14px"><a style="color:#7fd1ff" href="index.html">→ الجزء الأول: Ch9–Ch14</a></div><div id="app"></div><script>/* Mini C++ subset interpreter (offline). Works in browser and node. */
 (function (root) {
 'use strict';
@@ -1037,6 +1045,20 @@ function mount(el, DATA, E) {
     return root_;
   }
 
+  /* ---------- audio loader: cache API first, then network; plays from a blob (no range/SW quirks) ---------- */
+  const _blobs = {};
+  function loadSrc(url) {
+    if (!url || /^(data|blob):/.test(url) || !root.fetch) return Promise.resolve({ src: url, size: 0 });
+    if (_blobs[url]) return Promise.resolve(_blobs[url]);
+    return (async () => {
+      let r = null;
+      try { if (root.caches) { const c = await caches.open('cpp-audio'); r = await c.match(url); if (!r) { const f = await fetch(url); if (!f.ok) throw new Error('http ' + f.status); try { await c.put(url, f.clone()); } catch (e) { } r = f; } } } catch (e) { r = null; }
+      if (!r) { r = await fetch(url); if (!r.ok) throw new Error('http ' + r.status); }
+      const buf = await r.arrayBuffer(); if (!buf.byteLength) throw new Error('empty');
+      return (_blobs[url] = { src: URL.createObjectURL(new Blob([buf], { type: 'audio/ogg; codecs=opus' })), size: buf.byteLength });
+    })();
+  }
+  const durOf = (a, res) => (isFinite(a.duration) && a.duration > 0) ? a.duration : ((res && res.size) ? res.size / 2000 : 0);
   // ---- clip playback helper (board + question audio) ----
   let curStop = null;
   function playClip(item, cb) {
@@ -1049,12 +1071,16 @@ function mount(el, DATA, E) {
     ctl.stop = () => { dead = true; cancelAnimationFrame(raf); try { if (aud) { aud.onended = aud.onerror = null; aud.pause(); } } catch (e) { } };
     ctl.setRate = r => { rate = r; if (aud) aud.playbackRate = r; };
     if (item.a) {
-      aud = new Audio(); aud.src = item.a; aud.playbackRate = rate; aud.onended = fin;
-      aud.onerror = () => { if (dead) return; cancelAnimationFrame(raf); tts(); };
-      const tick = () => { if (dead) return; if (aud.duration > 0) cb.prog(Math.min(1, aud.currentTime / aud.duration)); raf = requestAnimationFrame(tick); };
-      aud.play().then(() => { aud.playbackRate = rate; tick(); }).catch(() => { if (!dead) tts(); });
-      ctl.pause = () => { aud.pause(); cancelAnimationFrame(raf); };
-      ctl.resume = () => { aud.play(); const t = () => { if (dead) return; if (aud.duration > 0) cb.prog(aud.currentTime / aud.duration); raf = requestAnimationFrame(t); }; t(); };
+      let lres = null;
+      ctl.pause = () => { if (aud) aud.pause(); cancelAnimationFrame(raf); };
+      ctl.resume = () => { if (!aud) return; aud.play(); const t = () => { if (dead) return; const du = durOf(aud, lres); if (du > 0) cb.prog(Math.min(1, aud.currentTime / du)); raf = requestAnimationFrame(t); }; t(); };
+      loadSrc(item.a).then(res => {
+        if (dead) return; lres = res;
+        aud = new Audio(); aud.src = res.src; aud.playbackRate = rate; aud.onended = fin;
+        aud.onerror = () => { if (dead) return; cancelAnimationFrame(raf); tts(); };
+        const tick = () => { if (dead) return; const du = durOf(aud, lres); if (du > 0) cb.prog(Math.min(1, aud.currentTime / du)); raf = requestAnimationFrame(tick); };
+        aud.play().then(() => { aud.playbackRate = rate; tick(); }).catch(() => { if (!dead) tts(); });
+      }).catch(() => { if (!dead) tts(); });
     } else tts();
     curStop = () => { ctl.stop(); if (cb.cancel) cb.cancel(); };
     return ctl;
@@ -1107,7 +1133,7 @@ function mount(el, DATA, E) {
     return det;
   }
   function qAudio(q, pre) {
-    const box = h('div', { class: 'qa-row' }); const b = h('button', { type: 'button', class: 'cs-btn qa' }, '🔊 اسمع الشرح'); const sp = h('button', { type: 'button', class: 'cs-btn' }, '1x'); const cap = h('div', { class: 'qa-cap' }); box.append(b, sp, cap);
+    const box = h('div', { class: 'qa-row' }); const b = h('button', { type: 'button', class: 'cs-btn qa' }, '🔊 اسمع الشرح'); const sp = h('button', { type: 'button', class: 'cs-btn' }, '1x'); const cap = h('div', { class: 'qa-cap' }); box.append(b, sp, cap, h('details', { class: 'qa-det' }, h('summary', null, '📖 اقرأ نص الشرح (بيكشف الجواب)'), h('div', { class: 'cs-p', html: rich(q.qa.t) })));
     const spds = [0.75, 1, 1.25]; let si = 1, ctl = null, on = false;
     const steps = (q.trace || []).filter(t => t.line > 0).map(t => t.line - 1);
     const words = q.qa.t.split(/(\s+)/);
@@ -1189,9 +1215,13 @@ function mount(el, DATA, E) {
       const done = () => { cancelAnimationFrame(raf); if (mode === 'simple') { mode = 'main'; setPlaying(false); st.textContent = 'تمام؟ اضغط ⏭ للتالي أو 🔁 لتعيد.'; render(); } else next(); };
       const useTTS = () => { if (!root.speechSynthesis) { st.textContent = 'الصوت غير متوفر. اقرأ النص.'; setPlaying(false); return; } const u = new SpeechSynthesisUtterance(txt); u.lang = 'ar-SA'; u.rate = 0.85 * spds[si]; ttsT0 = Date.now(); ttsDur = txt.length * 75 / spds[si]; u.onend = done; u.onerror = () => { setPlaying(false); }; root.speechSynthesis.speak(u); const tick = () => { mark(Math.min(0.98, (Date.now() - ttsT0) / ttsDur)); raf = requestAnimationFrame(tick); }; tick(); };
       if (!src) { useTTS(); return; }
-      aud = aud || new Audio(); aud.src = src; aud.playbackRate = spds[si]; aud.onended = done; aud.onerror = () => { cancelAnimationFrame(raf); useTTS(); };
-      const tick = () => { if (aud.duration > 0) mark(Math.min(1, aud.currentTime / aud.duration)); raf = requestAnimationFrame(tick); };
-      aud.play().then(() => { aud.playbackRate = spds[si]; tick(); }).catch(() => useTTS());
+      const myCur = cur; let pres = null;
+      loadSrc(src).then(res => {
+        if (!playing || cur !== myCur) return; pres = res;
+        aud = aud || new Audio(); aud.src = res.src; aud.playbackRate = spds[si]; aud.onended = done; aud.onerror = () => { cancelAnimationFrame(raf); useTTS(); };
+        const tick = () => { const du = durOf(aud, pres); if (du > 0) mark(Math.min(1, aud.currentTime / du)); raf = requestAnimationFrame(tick); };
+        aud.play().then(() => { aud.playbackRate = spds[si]; tick(); }).catch(() => useTTS());
+      }).catch(() => useTTS());
     }
     bPlay.addEventListener('click', () => { if (playing) { stopMedia(); setPlaying(false); st.textContent = 'موقوف'; if (aud) { try { aud._paused = true; } catch (e) { } } return; } if (aud && aud.src && aud.paused && aud.currentTime > 0 && !aud.ended && aud._paused) { aud._paused = false; aud.onended = () => { if (mode === 'simple') { mode = 'main'; setPlaying(false); render(); } else next(); }; aud.play(); setPlaying(true); const tick = () => { if (aud.duration > 0) mark(aud.currentTime / aud.duration); raf = requestAnimationFrame(tick); }; tick(); return; } start(); });
     bRep.addEventListener('click', () => { mode = 'main'; start(); });
