@@ -1268,7 +1268,7 @@ function mount(el, DATA, E) {
       let val = x.v, sub = null; const tgt = x.p ? (flat(shown)[x.p]) : null;
       if (x.p) sub = tgt && !tgt.dead ? '↳ بيشير على ' + tgt.n : '⚠ ما بيشير لشي صالح';
       return h('div', { class: 'ms-box' + (x.p ? ' ptr' : '') + (ch ? ' chg' : '') + (x.dead ? ' dead' : '') + (tags.length ? ' tgt' : '') },
-        h('div', { class: 'ms-n' }, x.n, h('small', null, ' ' + x.t)), h('div', { class: 'ms-v', dir: 'ltr' }, val), sub ? h('div', { class: 'ms-sub' }, sub) : null, h('div', { class: 'ms-a', dir: 'ltr' }, x.a), tags.length ? h('div', { class: 'ms-tag' }, '◀ ' + tags.join('، ')) : null);
+        h('div', { class: 'ms-n', dir: 'ltr' }, x.n, h('small', { dir: 'ltr' }, ' ' + x.t)), h('div', { class: 'ms-v', dir: 'ltr' }, val), sub ? h('div', { class: 'ms-sub' }, sub) : null, h('div', { class: 'ms-a', dir: 'ltr' }, x.a), tags.length ? h('div', { class: 'ms-tag' }, '◀ ' + tags.join('، ')) : null);
     }
     let shown = empty;
     function draw(stp, prevS, mark) {
