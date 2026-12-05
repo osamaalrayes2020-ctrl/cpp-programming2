@@ -1,4 +1,4 @@
-const CACHE = "cpp-p2-v37";
+const CACHE = "cpp-p2-v38";
 const ASSETS = ["./", "./index.html", "./part2.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
