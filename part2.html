@@ -87,6 +87,23 @@ html,body{max-width:100%;overflow-x:hidden}
 .cs-pad summary{color:#0b4f7a!important}
 .cs-pad .cs-hint,.cs-pad .cs-p{color:#251f21!important}
 .cs-btn.qa{background:#0369a1!important;color:#fff!important}
+.ms{border:2px solid #0b4f7a;border-radius:14px;padding:10px;margin:14px 0;background:#f4f8fc;color:#251f21}
+.ms-t{font-weight:800;font-size:16px;color:#0b4f7a;margin-bottom:8px}
+.ms-code{background:#fff;border:1px solid #c9d6e2;border-radius:10px;padding:6px 0;margin-bottom:8px;overflow-x:auto}
+.ms-ln{display:flex;gap:8px;padding:2px 8px;font-size:13px;white-space:pre;color:#251f21}.ms-ln code{font-family:ui-monospace,Menlo,Consolas,monospace;color:#251f21;background:none}.ms-no{color:#6b6b6b;min-width:16px;text-align:right}
+.ms-ln.on{background:#fde68a;font-weight:700;box-shadow:inset 4px 0 0 #b45309}
+.ms-cnt{font-size:13px;color:#4a4a4a;margin:4px 0}
+.ms-mem{display:flex;gap:8px;align-items:flex-start}.ms-area{flex:1;min-width:0;background:#fff;border:1px solid #c9d6e2;border-radius:10px;padding:6px}.ms-area.heap{background:#f3effc;border-color:#b9a7e6}
+.ms-ah{font-weight:800;font-size:13px;color:#0b4f7a;text-align:center;margin-bottom:4px}.ms-area.heap .ms-ah{color:#4c2a9a}
+.ms-frame{border:1px dashed #6f8aa3;border-radius:8px;padding:4px;margin-bottom:6px}.ms-fh{font-size:11px;color:#4a4a4a;margin-bottom:3px}
+.ms-box{background:#fff;border:2px solid #251f21;border-radius:8px;padding:4px 6px;margin-bottom:5px;text-align:center}
+.ms-box.ptr{border-color:#0369a1;background:#e6f3fb}.ms-box.chg{background:#fff3b0;border-color:#b45309;box-shadow:0 0 0 2px #fbbf24}.ms-box.dead{background:#e5e5e5;border-style:dotted;color:#555;text-decoration:line-through}
+.ms-box.tgt{border-style:double;border-width:4px}
+.ms-n{font-weight:800;font-size:14px;color:#251f21}.ms-n small{font-weight:400;color:#555;font-size:11px}.ms-v{font-size:17px;font-weight:800;color:#251f21;font-family:ui-monospace,Menlo,Consolas,monospace}.ms-a{font-size:11px;color:#555}.ms-sub{font-size:11px;color:#0b4f7a;font-weight:700}.ms-tag{font-size:11px;color:#9a3412;font-weight:700}.ms-empty{font-size:12px;color:#666;text-align:center;padding:8px}
+.ms-out{margin:8px 0;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid #c9d6e2;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;color:#251f21;text-align:left}.ms-out.chg{background:#fff3b0;border-color:#b45309}
+.ms-say{font-size:15px;line-height:1.7;background:#fff;border-radius:10px;padding:8px 10px;border-right:5px solid #0369a1;color:#251f21;min-height:44px}
+.ms-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ms-chip{border:2px solid #251f21;background:#fff;color:#251f21;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700}.ms-chip.on{background:#0369a1;color:#fff;border-color:#0369a1}
+.ms-ctl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ms-ctl .cs-btn{flex:1 1 40%}
 </style></head><body><div style="position:sticky;top:0;z-index:99;background:#2b3a4a;color:#fff;text-align:center;padding:8px;font-size:14px"><a style="color:#7fd1ff" href="index.html">→ الجزء الأول: Ch9–Ch14</a></div><div id="app"></div><script>/* Mini C++ subset interpreter (offline). Works in browser and node. */
 (function (root) {
 'use strict';
@@ -1178,6 +1195,113 @@ function mount(el, DATA, E) {
     bAll.addEventListener('click', () => { stop(); B.forEach(c => c.lines.forEach(n => { ls[n].textContent = L[n] || '\u200b'; ls[n].classList.remove('hid', 'now'); })); });
     return w;
   }
+  /* ---------- Memory Stepper: data-driven, hand-written steps verified with g++ ---------- */
+  const mb = (i, t, v, a, p, n, dead) => ({ i, t, v, a, p, n: n || i, dead });
+  const MF = (f, b) => ({ f, b });
+  const MEM = {
+    '11.1': [
+      { id: 'm11a', title: 'مؤشر بسيط: p بيشير على x', code: ['int x = 5;', 'int* p = &x;', '*p = 10;', 'cout << x << " " << *p;'],
+        steps: [
+          { l: 1, s: 'بنحجز صندوق اسمه x من نوع int وبنحط فيه 5. عنوانه 0x1000.', st: [MF('main', [mb('x', 'int', '5', '0x1000')])], hp: [], o: '' },
+          { l: 2, s: 'p صندوق بيخزّن عنوان. &x يعني عنوان x، فـ p بيصير 0x1000 وبيشير على x.', st: [MF('main', [mb('x', 'int', '5', '0x1000'), mb('p', 'int*', '0x1000', '0x1008', 'x')])], hp: [], o: '' },
+          { l: 3, s: '*p = 10: روح للعنوان اللي في p (يعني x) وغيّر القيمة لـ 10. p نفسه ما تغيّر.', st: [MF('main', [mb('x', 'int', '10', '0x1000'), mb('p', 'int*', '0x1000', '0x1008', 'x')])], hp: [], o: '' },
+          { l: 4, s: 'x و *p بيقروا نفس الصندوق، فبيطبعوا 10 مرتين.', st: [MF('main', [mb('x', 'int', '10', '0x1000'), mb('p', 'int*', '0x1000', '0x1008', 'x')])], hp: [], o: '10 10' }] },
+      { id: 'm11b', title: 'swap بالمؤشرات: إطار الدالة', code: ['void swapIt(int* a, int* b) {', '  int t = *a;', '  *a = *b;', '  *b = t;', '}', 'int main() {', '  int x = 3, y = 8;', '  swapIt(&x, &y);', '  cout << x << " " << y;', '}'],
+        steps: [
+          { l: 7, s: 'في main: x = 3 و y = 8.', st: [MF('main', [mb('x', 'int', '3', '0x1000'), mb('y', 'int', '8', '0x1004')])], hp: [], o: '' },
+          { l: 8, s: 'نداء swapIt: إطار جديد. a = 0x1000 (عنوان x) و b = 0x1004 (عنوان y). انبعتت عناوين مش نسخ.', st: [MF('main', [mb('x', 'int', '3', '0x1000'), mb('y', 'int', '8', '0x1004')]), MF('swapIt', [mb('a', 'int*', '0x1000', '0x0FE0', 'x'), mb('b', 'int*', '0x1004', '0x0FE8', 'y')])], hp: [], o: '' },
+          { l: 2, s: 't صندوق محلي جديد، بياخد قيمة x عن طريق *a، يعني 3.', st: [MF('main', [mb('x', 'int', '3', '0x1000'), mb('y', 'int', '8', '0x1004')]), MF('swapIt', [mb('a', 'int*', '0x1000', '0x0FE0', 'x'), mb('b', 'int*', '0x1004', '0x0FE8', 'y'), mb('t', 'int', '3', '0x0FDC')])], hp: [], o: '' },
+          { l: 3, s: '*a = *b: اكتب قيمة y (8) داخل x. x صار 8.', st: [MF('main', [mb('x', 'int', '8', '0x1000'), mb('y', 'int', '8', '0x1004')]), MF('swapIt', [mb('a', 'int*', '0x1000', '0x0FE0', 'x'), mb('b', 'int*', '0x1004', '0x0FE8', 'y'), mb('t', 'int', '3', '0x0FDC')])], hp: [], o: '' },
+          { l: 4, s: '*b = t: اكتب 3 داخل y. y صار 3.', st: [MF('main', [mb('x', 'int', '8', '0x1000'), mb('y', 'int', '3', '0x1004')]), MF('swapIt', [mb('a', 'int*', '0x1000', '0x0FE0', 'x'), mb('b', 'int*', '0x1004', '0x0FE8', 'y'), mb('t', 'int', '3', '0x0FDC')])], hp: [], o: '' },
+          { l: 5, s: 'رجعنا من swapIt: إطارها انمسح (a و b و t راحوا). x و y بقوا مبدّلين.', st: [MF('main', [mb('x', 'int', '8', '0x1000'), mb('y', 'int', '3', '0x1004')])], hp: [], o: '' },
+          { l: 9, s: 'بنطبع x ثم y: 8 3.', st: [MF('main', [mb('x', 'int', '8', '0x1000'), mb('y', 'int', '3', '0x1004')])], hp: [], o: '8 3' }] },
+      { id: 'm11c', title: 'new و delete: الـ heap', code: ['int* p = new int(7);', '*p += 3;', 'cout << *p << " ";', 'delete p;', 'p = nullptr;', 'cout << (p == nullptr);'],
+        steps: [
+          { l: 1, s: 'new بيحجز صندوق في الـ heap (عنوانه 0x5000) وبيحط فيه 7. p في الـ stack بيخزّن هالعنوان.', st: [MF('main', [mb('p', 'int*', '0x5000', '0x1000', 'h0')])], hp: [mb('h0', 'int', '7', '0x5000', null, 'heap')], o: '' },
+          { l: 2, s: '*p += 3: روح لصندوق الـ heap وزِد 3. صار 10.', st: [MF('main', [mb('p', 'int*', '0x5000', '0x1000', 'h0')])], hp: [mb('h0', 'int', '10', '0x5000', null, 'heap')], o: '' },
+          { l: 3, s: 'بنطبع *p: 10 وبعده فراغ.', st: [MF('main', [mb('p', 'int*', '0x5000', '0x1000', 'h0')])], hp: [mb('h0', 'int', '10', '0x5000', null, 'heap')], o: '10 ' },
+          { l: 4, s: 'delete p: صندوق الـ heap رجع للنظام. p لسا فيه 0x5000 لكنه صار معلّق (dangling): ممنوع تستخدمه.', st: [MF('main', [mb('p', 'int*', '0x5000', '0x1000', 'h0')])], hp: [mb('h0', 'int', 'محذوف', '0x5000', null, 'heap', true)], o: '10 ' },
+          { l: 5, s: 'p = nullptr: p ما عاد يشير لأي شي. هيك بتتجنب المؤشر المعلّق.', st: [MF('main', [mb('p', 'int*', 'nullptr', '0x1000')])], hp: [], o: '10 ' },
+          { l: 6, s: 'p == nullptr صح، فبيطبع 1.', st: [MF('main', [mb('p', 'int*', 'nullptr', '0x1000')])], hp: [], o: '10 1' }] },
+      { id: 'm11d', title: 'مصفوفة ديناميكية و pointer arithmetic', code: ['int* a = new int[3];', 'for (int i = 0; i < 3; i++)', '  a[i] = i * 2;', 'cout << *(a + 1) << " " << a[2];', 'delete[] a;'],
+        steps: (() => {
+          const A = (x, y, z) => [mb('h0', 'int', x, '0x5000', null, 'a[0]'), mb('h1', 'int', y, '0x5004', null, 'a[1]'), mb('h2', 'int', z, '0x5008', null, 'a[2]')];
+          const P = [mb('a', 'int*', '0x5000', '0x1000', 'h0')];
+          const PI = (i) => [MF('main', P.concat([mb('i', 'int', i, '0x1008')]))];
+          return [
+            { l: 1, s: 'new int[3] بيحجز 3 صناديق ورا بعض في الـ heap (12 بايت). a بيشير على أول واحد 0x5000. القيم لسا ما انكتب فيها شي (؟).', st: [MF('main', P)], hp: A('؟', '؟', '؟'), o: '' },
+            { l: 2, s: 'بنعرّف i = 0 وبنفحص الشرط 0 < 3: صح.', st: PI('0'), hp: A('؟', '؟', '؟'), o: '' },
+            { l: 3, s: 'a[0] = 0 * 2 = 0.', st: PI('0'), hp: A('0', '؟', '؟'), o: '' },
+            { l: 2, s: 'i++ فبيصير 1. الشرط 1 < 3 صح.', st: PI('1'), hp: A('0', '؟', '؟'), o: '' },
+            { l: 3, s: 'a[1] = 1 * 2 = 2.', st: PI('1'), hp: A('0', '2', '؟'), o: '' },
+            { l: 2, s: 'i++ فبيصير 2. الشرط 2 < 3 صح.', st: PI('2'), hp: A('0', '2', '؟'), o: '' },
+            { l: 3, s: 'a[2] = 2 * 2 = 4.', st: PI('2'), hp: A('0', '2', '4'), o: '' },
+            { l: 2, s: 'i++ فبيصير 3. الشرط 3 < 3 غلط: طلعنا من اللوب.', st: PI('3'), hp: A('0', '2', '4'), o: '' },
+            { l: 4, s: 'i اختفى لأنه كان داخل الـ for. a + 1 يعني العنوان 0x5004 (كل int أربع بايت)، فـ *(a + 1) هو a[1] = 2. و a[2] = 4. بيطبع: 2 4.', st: [MF('main', P)], hp: A('0', '2', '4'), o: '2 4' },
+            { l: 5, s: 'delete[] بيرجّع الـ 3 صناديق. a لسا فيه 0x5000 لكنه معلّق. الأفضل بعدها a = nullptr.', st: [MF('main', P)], hp: [], o: '2 4' }];
+        })() },
+      { id: 'm11e', title: 'مؤشرين لنفس المتغير (aliasing)', code: ['int a = 1, b = 2;', 'int* p = &a;', 'int* q = p;', '*q = 5;', 'q = &b;', '*q = 9;', 'cout << a << " " << b << " " << *p;'],
+        steps: (() => {
+          const S = (a, b, p, q) => { const r = [mb('a', 'int', a, '0x1000'), mb('b', 'int', b, '0x1004')]; if (p) r.push(mb('p', 'int*', p === 'a' ? '0x1000' : '0x1004', '0x1008', p)); if (q) r.push(mb('q', 'int*', q === 'a' ? '0x1000' : '0x1004', '0x1010', q)); return [MF('main', r)]; };
+          return [
+            { l: 1, s: 'a = 1 و b = 2.', st: S('1', '2'), hp: [], o: '' },
+            { l: 2, s: 'p = &a: p بيشير على a.', st: S('1', '2', 'a'), hp: [], o: '' },
+            { l: 3, s: 'q = p: q بينسخ العنوان اللي في p. الاتنين بيشيروا على a. ما في نسخة من a.', st: S('1', '2', 'a', 'a'), hp: [], o: '' },
+            { l: 4, s: '*q = 5: روح عند a عن طريق q وغيّر القيمة. a صار 5.', st: S('5', '2', 'a', 'a'), hp: [], o: '' },
+            { l: 5, s: 'q = &b: q غيّر وجهته وصار يشير على b. p لسا على a.', st: S('5', '2', 'a', 'b'), hp: [], o: '' },
+            { l: 6, s: '*q = 9: الكتابة بتروح على b. b صار 9.', st: S('5', '9', 'a', 'b'), hp: [], o: '' },
+            { l: 7, s: 'a = 5 و b = 9 و *p = a = 5. بيطبع: 5 9 5.', st: S('5', '9', 'a', 'b'), hp: [], o: '5 9 5' }];
+        })() }
+    ]
+  };
+  function memView(M) {
+    const w = h('div', { class: 'ms' });
+    let cur = 0, predict = false, picked = new Set(), pending = false, score = [0, 0];
+    const S = M.steps, empty = { st: [], hp: [], o: '' };
+    const flat = (stp) => { const m = {}; stp.st.forEach(f => f.b.forEach(x => { m[x.i] = x; })); stp.hp.forEach(x => { m[x.i] = x; }); return m; };
+    const changed = (a, b) => { const A = flat(a), B = flat(b), c = []; Object.keys(B).forEach(k => { if (!A[k] || A[k].v !== B[k].v || !!A[k].dead !== !!B[k].dead) c.push(k); }); Object.keys(A).forEach(k => { if (!B[k]) c.push(k); }); if (a.o !== b.o) c.push('@out'); return c; };
+    const nameOf = (k, a, b) => { const x = flat(b)[k] || flat(a)[k]; return k === '@out' ? 'الناتج' : (x.n + (x.a ? '' : '')); };
+    const title = h('div', { class: 'ms-t' }, '🧠 ' + M.title);
+    const codeEl = h('div', { class: 'ms-code', dir: 'ltr' }); const lines = M.code.map((c, i) => { const d = h('div', { class: 'ms-ln' }, h('span', { class: 'ms-no' }, String(i + 1)), h('code', null, c)); codeEl.append(d); return d; });
+    const mem = h('div', { class: 'ms-mem' }), say = h('div', { class: 'ms-say' }), outEl = h('div', { class: 'ms-out', dir: 'ltr' }), pq = h('div', { class: 'ms-pq' }), cnt = h('div', { class: 'ms-cnt' });
+    function box(x, fl, tags, ch) {
+      let val = x.v, sub = null; const tgt = x.p ? (flat(shown)[x.p]) : null;
+      if (x.p) sub = tgt && !tgt.dead ? '↳ بيشير على ' + tgt.n : '⚠ ما بيشير لشي صالح';
+      return h('div', { class: 'ms-box' + (x.p ? ' ptr' : '') + (ch ? ' chg' : '') + (x.dead ? ' dead' : '') + (tags.length ? ' tgt' : '') },
+        h('div', { class: 'ms-n' }, x.n, h('small', null, ' ' + x.t)), h('div', { class: 'ms-v', dir: 'ltr' }, val), sub ? h('div', { class: 'ms-sub' }, sub) : null, h('div', { class: 'ms-a', dir: 'ltr' }, x.a), tags.length ? h('div', { class: 'ms-tag' }, '◀ ' + tags.join('، ')) : null);
+    }
+    let shown = empty;
+    function draw(stp, prevS, mark) {
+      shown = stp; const ch = mark ? changed(prevS, stp) : [];
+      const refs = {}; Object.values(flat(stp)).forEach(x => { if (x.p) (refs[x.p] = refs[x.p] || []).push(x.n); });
+      mem.textContent = '';
+      const stack = h('div', { class: 'ms-area' }, h('div', { class: 'ms-ah' }, 'Stack')); stp.st.slice().reverse().forEach(f => { const fr = h('div', { class: 'ms-frame' }, h('div', { class: 'ms-fh' }, 'إطار ' + f.f)); f.b.forEach(x => fr.append(box(x, f, refs[x.i] || [], ch.indexOf(x.i) >= 0))); stack.append(fr); });
+      const heap = h('div', { class: 'ms-area heap' }, h('div', { class: 'ms-ah' }, 'Heap')); if (!stp.hp.length) heap.append(h('div', { class: 'ms-empty' }, 'فاضي')); stp.hp.forEach(x => heap.append(box(x, null, refs[x.i] || [], ch.indexOf(x.i) >= 0)));
+      mem.append(stack, heap); outEl.textContent = 'الناتج: ' + (stp.o === '' ? '(لسا ما طبع شي)' : stp.o); outEl.classList.toggle('chg', ch.indexOf('@out') >= 0);
+    }
+    function hl(l) { lines.forEach((d, i) => d.classList.toggle('on', i + 1 === l)); }
+    function render() {
+      pq.textContent = ''; const prevS = cur > 0 ? S[cur - 1] : empty; const stp = S[cur];
+      cnt.textContent = 'خطوة ' + (cur + 1) + ' من ' + S.length + (predict ? '  ·  توقعاتك الصح: ' + score[0] + '/' + score[1] : '');
+      hl(stp.l);
+      if (predict && pending) {
+        draw(prevS, prevS, false); say.textContent = 'السطر ' + stp.l + ' رح ينفّذ. شو رح يتغيّر؟ (اختار كل اللي بيتغيّر ثم "تحقّق")';
+        const ids = {}; Object.keys(flat(prevS)).concat(Object.keys(flat(stp))).forEach(k => { ids[k] = 1; }); const opts = Object.keys(ids); opts.push('@out');
+        const row = h('div', { class: 'ms-chips' }); opts.forEach(k => { const b = h('button', { type: 'button', class: 'ms-chip' + (picked.has(k) ? ' on' : '') }, nameOf(k, prevS, stp)); b.addEventListener('click', () => { if (picked.has(k)) picked.delete(k); else picked.add(k); render(); }); row.append(b); });
+        const ok = h('button', { type: 'button', class: 'cs-btn main' }, '✔ تحقّق');
+        ok.addEventListener('click', () => { const real = changed(prevS, stp); const good = real.length === picked.size && real.every(k => picked.has(k)); score[1]++; if (good) score[0]++; pending = false; render(); pq.prepend(h('div', { class: 'cs-fb ' + (good ? 'ok' : 'bad') }, good ? 'صح! ' + (real.length ? 'اللي تغيّر: ' + real.map(k => nameOf(k, prevS, stp)).join('، ') + '.' : 'ولا شي تغيّر.') : 'مش مضبوط. اللي تغيّر فعلا: ' + (real.length ? real.map(k => nameOf(k, prevS, stp)).join('، ') : 'ولا شي') + '.')); });
+        pq.append(row, ok); return;
+      }
+      draw(stp, prevS, true); say.textContent = stp.s;
+    }
+    const bB = h('button', { type: 'button', class: 'cs-btn' }, '⏮ رجوع'), bN = h('button', { type: 'button', class: 'cs-btn main' }, 'التالي ⏭'), bR = h('button', { type: 'button', class: 'cs-btn' }, '↺ من الأول'), bP = h('button', { type: 'button', class: 'cs-btn' }, '🎯 وضع التوقع: طافي');
+    bB.addEventListener('click', () => { if (cur > 0) { cur--; pending = false; render(); } });
+    bN.addEventListener('click', () => { if (predict && pending) return; if (cur < S.length - 1) { cur++; pending = predict; picked = new Set(); render(); } });
+    bR.addEventListener('click', () => { cur = 0; pending = predict; picked = new Set(); score = [0, 0]; render(); });
+    bP.addEventListener('click', () => { predict = !predict; bP.textContent = '🎯 وضع التوقع: ' + (predict ? 'شغّال' : 'طافي'); bP.classList.toggle('main', predict); cur = 0; pending = predict; picked = new Set(); score = [0, 0]; render(); });
+    w.append(title, codeEl, cnt, mem, outEl, say, pq, h('div', { class: 'ms-ctl' }, bB, bN, bR, bP));
+    render(); return w;
+  }
   function blockView(b, l) {
     const w = h('div', { class: 'cs-blk' });
     if (b.recall) { const r = recallView(b.recall); if (r) w.append(r); return w; }
@@ -1253,7 +1377,7 @@ function mount(el, DATA, E) {
     w.append(topbar(l.id + '  ' + l.title, () => go({ name: 'home', unit: l.unit })));
     w.append(h('div', { class: 'cs-lead', html: rich(l.goal || '') }));
     if (l.narr || l.audio || (l.paras && l.paras.length)) w.append(narration(l));
-    const blocks = h('div', null); l.learn.forEach(b => blocks.append(blockView(b, l))); w.append(blocks);
+    const blocks = h('div', null); l.learn.forEach(b => blocks.append(blockView(b, l))); if (MEM[l.id]) { blocks.append(h('h2', { class: 'cs-h2' }, '🧠 شوف الذاكرة خطوة خطوة')); MEM[l.id].forEach(m => blocks.append(memView(m))); } w.append(blocks);
     w._auto = true; w.append(h('h2', { class: 'cs-h2' }, 'تدرّب (' + l.qs.length + ' سؤال): جاوب وشوف التصحيح فورا'));
     l.qs.forEach((q, qi) => w.append(qCard(q, qi, { key: qKey(l.id, qi), onResult: () => { const s = lessonScore(l); const el2 = w.querySelector('.cs-score'); if (el2) el2.textContent = s + ' / ' + l.qs.length; } })));
     w.append(h('div', { class: 'cs-scorebar' }, 'نتيجتك بالدرس: ', h('b', { class: 'cs-score' }, lessonScore(l) + ' / ' + l.qs.length), ' (الإتقان من 70%)'));
