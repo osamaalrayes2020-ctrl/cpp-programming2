@@ -868,7 +868,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 (function (root) {
 'use strict';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const rich = (s) => esc(s).replace(/`([^`]+)`/g, (m, c) => '<code dir="ltr">' + c + '</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+const rich = (s) => { const pres = []; let t = String(s).replace(/```(\w*)\n?([\s\S]*?)```/g, (m, lang, code) => { pres.push('<pre class="cs-pre" dir="ltr">' + esc(code.replace(/\n$/, '')) + '</pre>'); return '\u0001' + (pres.length - 1) + '\u0001'; }); t = esc(t).replace(/`([^`]+)`/g, (m, c) => '<code dir="ltr">' + c + '</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>'); return t.replace(/\u0001(\d+)\u0001/g, (m, i) => pres[+i]); };
 function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   if (attrs) for (const k in attrs) { const v = attrs[k]; if (v === null || v === undefined || v === false) continue; if (k === 'class') e.className = v; else if (k === 'html') e.innerHTML = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v); }
@@ -901,6 +901,13 @@ function mount(el, DATA, E) {
         { h: 'القواعد الأربع (احفظهم)', tip: '1) الإعلان بالـ .h والتنفيذ بالـ .cpp. 2) أول وآخر الـ .h فيه **include guards** (#ifndef / #define / #endif) عشان لو انعمل include مرتين ما يطلع خطأ redefinition. 3) بملف الـ .cpp كل دالة لازم `Box::` قبل اسمها. 4) بالترجمة: `g++ main.cpp Box.cpp -o app`، وما بنترجم الـ .h لحاله أبدا.' },
         { h: 'الأخطاء اللي بتوجع (كلها متأكدين منها بالمترجم)', t: '1) نسيت `Box::` بالـ .cpp: المترجم بيعتبرها دالة حرة مش تابعة للـ class. 2) بدون guards وانعمل include مرتين: خطأ redefinition. 3) ترجمت `g++ main.cpp` ونسيت Box.cpp: خطأ **linker: undefined reference to Box::area** (الإعلان موجود بس التنفيذ مش ملاقيه). 4) `#include "Box.cpp"` جوا main: ممنوع، الـ include بس لملفات .h.' },
         { h: 'جرب تحت: شوف كل سطر وين بيروح', t: 'المشيّة تحت بتوزع برنامج الـ Box على ثلاث ملفات سطر سطر. اشتغل عليها بـ "التالي" وارجع "رجوع" لحد ما تحفظ التوزيع.' }
+      ],
+      narr: 'تقسيم الملفات: ليش، وشو بيروح بأي ملف، وكيف بنترجم.',
+      paras: [
+        { t: 'لحد هسا بنكتب كل شي بملف واحد: الـ class فوق و main تحت. بس لما المشروع بيكبر، هالطريقة بتوجع: كل تعديل بيعني ترجمة كل شي من جديد، ونفس الـ class بدنا نستعمله بأكثر من ملف. الحل إننا نقسم كل class على ملفين: ملف .h فيه الإعلان، وملف .cpp فيه التنفيذ.', s: 'الملف الواحد بيمشي للصغير، بس المشاريع الكبيرة بدها تقسيم.' },
+        { t: 'ملف الـ .h اسمه header، وهو واجهة الـ class: منحط فيه الحقول وتواقيع الدوال بس، بدون bodies. وأوله وآخره بنحط include guards: #ifndef و #define بالبداية و #endif بالآخر. وظيفتهم إنه لو انعمل include للملف مرتين بالغلط، المترجم بيقراه مرة وحدة بس وما بيطلع خطأ redefinition.', s: 'الـ .h فيه الإعلان بس، والـ guards بيمنعوا تكراره.' },
+        { t: 'ملف الـ .cpp فيه التنفيذ: جسم كل دالة. بنبلشه بـ #include للـ header تبعه، وكل دالة بنكتب قبل اسمها اسم الـ class مع ::، يعني Box::area. هيك المترجم بيعرف إنها دالة تابعة للـ class مش دالة عادية. و main.cpp كمان بيعمل include للـ .h وبيستخدم الـ class عادي.', s: 'الـ .cpp فيه التنفيذ، وكل دالة إلها ClassName:: قبل اسمها.' },
+        { t: 'بالترجمة بنذكر ملفات الـ .cpp بس: g++ main.cpp Box.cpp -o app. الـ .h بينسحب لحاله عن طريق الـ include. ولو نسيت تذكر ملف التنفيذ، المترجم بيلاقي الإعلان بس مش التنفيذ، فبيطلع خطأ linker اسمه undefined reference. هاي أكثر غلطة بتوجع الطلاب بهالموضوع.', s: 'بنترجم ملفات الـ cpp مع بعض، ونسيان واحد بيطلع undefined reference.' }
       ],
       qs: [
         { type: 'mcq', q: 'وين بينكتب إعلان الـ class (الحقول وتواقيع الدوال بدون bodies)؟', opts: ['بملف الـ .h', 'بملف الـ .cpp', 'بـ main.cpp', 'ما بينكتب، المترجم بيستنتجه'], a: 0, why: 'الـ .h هو الواجهة: الإعلان بس.', pid: '9.5-q1', qa: { t: 'الجواب الأول. الـ header (.h) فيه إعلان الـ class: الحقول وتواقيع الدوال. التنفيذ (bodies) بيروح على الـ .cpp.' } },
