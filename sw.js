@@ -1,4 +1,4 @@
-const CACHE = "cpp-p2-v57";
+const CACHE = "cpp-p2-v58";
 const AC = "cpp-audio";
 const ASSETS = ["./", "./index.html", "./part2.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png"];
 self.addEventListener("install", (e) => {
