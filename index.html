@@ -105,6 +105,12 @@ html,body{max-width:100%;overflow-x:hidden}
 .ms-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ms-chip{border:2px solid #251f21;background:#fff;color:#251f21;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700}.ms-chip.on{background:#0369a1;color:#fff;border-color:#0369a1}
 .ms-ctl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ms-ctl .cs-btn{flex:1 1 40%}
 .ms-box.alias{border-color:#15803d;background:#e8f6ec}.ms-box.alias .ms-sub{color:#166534}
+.fs-files{display:flex;flex-direction:column;gap:8px}
+.fs-file{background:#fff;border:2px solid #251f21;border-radius:10px;overflow:hidden}
+.fs-fh{background:#251f21;color:#fff;font-weight:800;padding:4px 8px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;text-align:left}
+.fs-pre{padding:6px 8px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;min-height:26px}
+.fs-ln{white-space:pre;color:#251f21}.fs-ln.new{background:#fff3b0;font-weight:700}.fs-ln.fs-empty{color:#999;font-family:inherit}
+.fs-term{background:#251f21;color:#8fd0ff;border-radius:10px;padding:8px;margin-top:8px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre}
 </style></head><body><div style="position:sticky;top:0;z-index:99;background:#2b3a4a;color:#fff;text-align:center;padding:8px;font-size:14px"><a style="color:#7fd1ff" href="part2.html">الجزء الثاني: Ch15–Ch17 (وراثة، استثناءات، عودية) ←</a></div><div id="app"></div><script>/* Mini C++ subset interpreter (offline). Works in browser and node. */
 (function (root) {
 'use strict';
@@ -884,6 +890,45 @@ function mount(el, DATA, E) {
   let prog = store.get(KEY) || { q: {}, tests: {} }; prog.days = prog.days || {}; prog.exams = prog.exams || [];
   const save = () => store.set(KEY, prog);
   const lessonsById = {}; DATA.lessons.forEach(l => { lessonsById[l.id] = l; });
+  /* ---- lesson 9.5: file splitting (.h/.cpp, include guards, separate compilation) - added Dec 6 ---- */
+  const FILES = {};
+  if (!lessonsById['9.5']) {
+    const L95 = { id: '9.5', unit: '9', pri: 'important',
+      title: 'تقسيم الملفات: الإعلان في .h والتنفيذ في .cpp',
+      goal: 'بعد هالدرس بتعرف: شو بينكتب بملف .h وشو بـ .cpp، ليش منحط include guards، وكيف بنترجم أكثر من ملف بأمر واحد.',
+      learn: [
+        { h: 'ليش نقسم أصلا؟', t: 'لحد هسا بنكتب كل شي بملف واحد: الـ class فوق و main تحت، وبيمشي الحال. بس بمشروع حقيقي نفس الـ class بينستخدم بعشرات الملفات، وكل تعديل صغير بيعني إعادة ترجمة المشروع كله. الحل: **ملفين لكل class**. الـ **.h** (header) فيه الإعلان: شو في بالـ class وشو تواقيع دواله. والـ **.cpp** فيه التنفيذ: جسم كل دالة.' },
+        { h: 'القواعد الأربع (احفظهم)', tip: '1) الإعلان بالـ .h والتنفيذ بالـ .cpp. 2) أول وآخر الـ .h فيه **include guards** (#ifndef / #define / #endif) عشان لو انعمل include مرتين ما يطلع خطأ redefinition. 3) بملف الـ .cpp كل دالة لازم `Box::` قبل اسمها. 4) بالترجمة: `g++ main.cpp Box.cpp -o app`، وما بنترجم الـ .h لحاله أبدا.' },
+        { h: 'الأخطاء اللي بتوجع (كلها متأكدين منها بالمترجم)', t: '1) نسيت `Box::` بالـ .cpp: المترجم بيعتبرها دالة حرة مش تابعة للـ class. 2) بدون guards وانعمل include مرتين: خطأ redefinition. 3) ترجمت `g++ main.cpp` ونسيت Box.cpp: خطأ **linker: undefined reference to Box::area** (الإعلان موجود بس التنفيذ مش ملاقيه). 4) `#include "Box.cpp"` جوا main: ممنوع، الـ include بس لملفات .h.' },
+        { h: 'جرب تحت: شوف كل سطر وين بيروح', t: 'المشيّة تحت بتوزع برنامج الـ Box على ثلاث ملفات سطر سطر. اشتغل عليها بـ "التالي" وارجع "رجوع" لحد ما تحفظ التوزيع.' }
+      ],
+      qs: [
+        { type: 'mcq', q: 'وين بينكتب إعلان الـ class (الحقول وتواقيع الدوال بدون bodies)؟', opts: ['بملف الـ .h', 'بملف الـ .cpp', 'بـ main.cpp', 'ما بينكتب، المترجم بيستنتجه'], a: 0, why: 'الـ .h هو الواجهة: الإعلان بس.', pid: '9.5-q1', qa: { t: 'الجواب الأول. الـ header (.h) فيه إعلان الـ class: الحقول وتواقيع الدوال. التنفيذ (bodies) بيروح على الـ .cpp.' } },
+        { type: 'mcq', q: 'شو وظيفة الـ include guards (#ifndef / #define / #endif)؟', opts: ['تمنع تكرار تعريف الـ class لو انعمل include للملف أكثر من مرة', 'تسرّع الترجمة', 'تخفي الكود عن باقي الملفات', 'تربط الملفات وقت التشغيل'], a: 0, why: 'بدونها، include مرتين = redefinition error.', pid: '9.5-q2', qa: { t: 'الجواب الأول. لو ملفين عملوا include لنفس الـ .h، المترجم بيشوف تعريف الـ class مرتين وبيغلط redefinition. الـ guards بتخليه ينقرا مرة وحدة بس.' } },
+        { type: 'fill', q: 'أكمل السطر اللي بينكتب بملف Box.cpp (النوع واسم الـ class):', code: '// Box.cpp\n#include "Box.h"\n_____::area() { return w * h; }', ans: ['int Box'], why: 'كل دالة برا الـ class لازم ClassName:: قبل اسمها، والنوع قبله.', pid: '9.5-q3', ref: 'int Box::area() { return w * h; }', qa: { t: 'int Box::area(). النوع (int) أولا، بعدين اسم الـ class مع :: (Box::)، بعدين اسم الدالة. بدون Box:: المترجم بيعتبرها دالة عادية.' } },
+        { type: 'mcq', q: 'كتبت `g++ main.cpp` ونسيت تذكر Box.cpp. شو بيصير؟', opts: ['خطأ linker: undefined reference لدوال Box', 'بيشتغل عادي', 'خطأ include guards', 'خطأ syntax بـ main.cpp'], a: 0, why: 'الإعلان موجود من الـ .h بس التنفيذ مش موجود وقت الربط.', pid: '9.5-q4', qa: { t: 'الجواب الأول. main.cpp بيشوف الإعلان من Box.h فبينترجم، بس وقت الربط (linking) ما في جسم للدوال، فبيطلع undefined reference to Box::area. الحل: g++ main.cpp Box.cpp.' } },
+        { type: 'mcq', q: 'الترتيب الصح لأسطر الـ guard بملف Box.h؟', opts: ['#ifndef BOX_H ثم #define BOX_H ثم الإعلان ثم #endif', '#define BOX_H ثم #ifndef BOX_H ثم #endif', '#endif أول سطر', '#include "Box.h" جوا Box.h'], a: 0, why: '#ifndef بتفحص، #define بتعلّم، #endif بتسكّر.', pid: '9.5-q5', qa: { t: 'الجواب الأول. #ifndef BOX_H (لو مش متعرف)، #define BOX_H (عرّفه)، إعلان الـ class، وأخيرا #endif. ثاني مرة بينعمل include، الـ #ifndef بيلاقيه متعرف فبيتخطى كل شي.' } }
+      ]
+    };
+    const i94 = DATA.lessons.findIndex(l => l.id === '9.4');
+    if (i94 >= 0) DATA.lessons.splice(i94 + 1, 0, L95); else DATA.lessons.push(L95);
+    lessonsById['9.5'] = L95;
+    try { const ps = JSON.stringify(DATA.path); if (ps.indexOf('(4 دروس)') >= 0) DATA.path = JSON.parse(ps.replace('(4 دروس)', '(5 دروس)')); } catch (e) { }
+  }
+  FILES['9.5'] = [{ id: 'f95', title: 'من ملف واحد لثلاث ملفات: سطر سطر',
+    files: ['Box.h', 'Box.cpp', 'main.cpp'],
+    term: '$ g++ main.cpp Box.cpp -o app\n$ ./app\n12',
+    steps: [
+      { s: 'برنامج الـ Box اللي بنعرفه: class فيه w و h و area، و main بتعمل Box(3, 4) وبتطبع 12. بدنا نقسمه على ثلاث ملفات. اضغط التالي.' },
+      { f: 0, add: ['#ifndef BOX_H', '#define BOX_H'], s: 'أول سطرين بـ Box.h: الـ include guards. #ifndef BOX_H يعني "لو هالاسم مش متعرف"، و #define BOX_H بيعرّفه. فايدتهم تظهر لو انعمل include مرتين.' },
+      { f: 0, add: ['class Box {', 'public:', '  int w, h;', '  Box(int a, int b);', '  int area();', '};'], s: 'بالـ .h بنحط إعلان الـ class: الحقول وتواقيع الدوال بس، بدون bodies. لاحظ الفاصلة المنقوطة بعد القوس الأخير، والدوال خلصت بـ ; مش بـ {}.' },
+      { f: 0, add: ['#endif'], s: '#endif بتسكّر الـ #ifndef اللي فتحناها بأول سطر. هيك Box.h جاهز.' },
+      { f: 1, add: ['#include "Box.h"'], s: 'ملف التنفيذ Box.cpp بيبلّش بـ include للـ header تبعه، بعلامات تنصيص مش <>، عشان المترجم يعرف إعلان الـ class.' },
+      { f: 1, add: ['Box::Box(int a, int b) : w(a), h(b) {}', 'int Box::area() { return w * h; }'], s: 'كل دالة بتنكتب برا الـ class لازم Box:: قبل اسمها. بدونها المترجم بيعتبرها دالة عادية مش تابعة لـ Box.' },
+      { f: 2, add: ['#include <iostream>', '#include "Box.h"', 'using namespace std;', 'int main() {', '  Box b(3, 4);', '  cout << b.area();', '}'], s: 'main.cpp بتعمل include لـ "Box.h" (مش Box.cpp أبدا) وبتستخدم Box عادي، كأنه معرّف عندها.' },
+      { cmd: true, s: 'الترجمة: بنذكر ملفات الـ .cpp بس: g++ main.cpp Box.cpp -o app. الـ .h بينسحب لحاله عن طريق الـ include. التشغيل بيطبع 12. لو نسيت Box.cpp بالأمر بيطلع undefined reference.' }
+    ] }];
+
   let view = { name: 'home', unit: DATA.units[0].id };
   try { const m = /lesson=([\d.]+)(&dry=(\d+))?(&check=1)?/.exec(root.location.hash || ''); if (m && lessonsById[m[1]]) { view = { name: 'lesson', id: m[1], autoDry: m[3], autoCheck: !!m[4] }; } else if (/(cheat|review|exam|mistakes)=(\d+)/.test(root.location.hash || '')) { const mm = /(cheat|review|exam|mistakes)=(\d+)/.exec(root.location.hash); view = { name: mm[1], unit: mm[2] }; } else if (/test=(\d)/.test(root.location.hash || '')) { view = { name: 'test', unit: /test=(\d)/.exec(root.location.hash)[1] }; } } catch (e) { }
   el.classList.add('cs-root'); el.setAttribute('dir', 'rtl'); el.setAttribute('lang', 'ar');
@@ -1062,7 +1107,7 @@ function mount(el, DATA, E) {
     root_.append(list);
     const tb = h('div', { class: 'cs-tests' });
     const best = prog.tests[u.id];
-    tb.append(h('button', { type: 'button', class: 'cs-btn main wide', onclick: () => go({ name: 'test', unit: u.id }) }, 'اختبار إتقان الوحدة (20 سؤال، النجاح 70)' + (best !== undefined ? ' · أفضل نتيجة ' + best : '')), h('button', { type: 'button', class: 'cs-btn wide', onclick: () => go({ name: 'interview', unit: u.id }) }, 'أسئلة مقابلات (Interview) للوحدة'), h('button', { type: 'button', class: 'cs-btn wide', onclick: () => go({ name: 'cheat', unit: u.id }) }, '📄 ملخص الفصل (cheat sheet)'), h('button', { type: 'button', class: 'cs-btn wide', onclick: () => go({ name: 'review', unit: u.id }) }, '🌙 مراجعة 5 دقايق (ليلة الامتحان)'), h('button', { type: 'button', class: 'cs-btn main wide', onclick: () => go({ name: 'exam', unit: u.id }) }, '⏱ امتحان تجريبي بوقت (كل الفصول)'), h('button', { type: 'button', class: 'cs-btn wide', onclick: () => go({ name: 'mistakes', unit: u.id }) }, '❌ أخطائي (' + missedKeys().length + ') — أعد حلها'));
+    tb.append(h('button', { type: 'button', class: 'cs-btn main wide', onclick: () => go({ name: 'test', unit: u.id }) }, 'اختبار إتقان الوحدة (20 سؤال، النجاح 70)' + (best !== undefined ? ' · أفضل نتيجة ' + best : '')), h('button', { type: 'button', class: 'cs-btn wide', onclick: () => go({ name: 'interview', unit: u.id }) }, 'أسئلة مقابلات (Interview) للوحدة'), h('button', { type: 'button', class: 'cs-btn wide', onclick: () => go({ name: 'cheat', unit: u.id }) }, '📄 ملخص الفصل (cheat sheet)'), h('button', { type: 'button', class: 'cs-btn wide', onclick: () => go({ name: 'review', unit: u.id }) }, '🌙 مراجعة 5 دقايق (ليلة الامتحان)'), h('button', { type: 'button', class: 'cs-btn main wide', onclick: () => go({ name: 'exam', unit: u.id }) }, '⏱ امتحانات تجريبية بوقت (كل الفصول أو فصل واحد، النطاق مكتوب جوا)'), h('button', { type: 'button', class: 'cs-btn wide', onclick: () => go({ name: 'mistakes', unit: u.id }) }, '❌ أخطائي بالوحدة (' + allQs().filter(x => x.unit === u.id && prog.q[x.key] === 0).length + ') — أعد حلها'));
     root_.append(tb);
     root_.append(h('p', { class: 'cs-foot' }, 'كل الأجوبة تتصحح داخل التطبيق بدون إنترنت. كل مخرجات الأسئلة والأمثلة تم التحقق منها بمترجم g++ حقيقي، وخطوات الـ Dry Run مكتوبة ومطابقة لمخرجات المترجم.'));
     return root_;
@@ -1307,6 +1352,29 @@ function mount(el, DATA, E) {
         { l: 10, s: '*b.d = 9: بيكتب في صندوق b بس. صندوق a ما تغيّر.', st: [MF('main', [mb('a.d', 'int*', '0x5000', '0x1000', 'h0'), mb('b.d', 'int*', '0x5004', '0x1008', 'h1')])], hp: [mb('h0', 'int', '4', '0x5000', null, 'heap a'), mb('h1', 'int', '9', '0x5004', null, 'heap b')], o: '' },
         { l: 11, s: '*a.d = 4 و *b.d = 9. بيطبع: 4 9.', st: [MF('main', [mb('a.d', 'int*', '0x5000', '0x1000', 'h0'), mb('b.d', 'int*', '0x5004', '0x1008', 'h1')])], hp: [mb('h0', 'int', '4', '0x5000', null, 'heap a'), mb('h1', 'int', '9', '0x5004', null, 'heap b')], o: '4 9' }] }
   ];
+
+  function filesView(F) {
+    const w = h('div', { class: 'ms' }); let cur = 0;
+    const fbox = h('div', { class: 'fs-files' });
+    const fels = F.files.map(fn => { const pre = h('div', { class: 'fs-pre', dir: 'ltr' }); fbox.append(h('div', { class: 'fs-file' }, h('div', { class: 'fs-fh' }, fn), pre)); return pre; });
+    const term = h('div', { class: 'fs-term', dir: 'ltr' }, F.term); term.style.display = 'none';
+    const say = h('div', { class: 'ms-say' }), cnt = h('div', { class: 'ms-cnt' });
+    function render() {
+      const acc = F.files.map(() => []); let showTerm = false;
+      for (let i = 0; i < cur; i++) { const s = F.steps[i]; if (s.add) s.add.forEach(ln => acc[s.f].push(ln)); if (s.cmd) showTerm = true; }
+      const s0 = cur > 0 ? F.steps[cur - 1] : null; const newCount = s0 && s0.add ? s0.add.length : 0; const newFile = s0 && s0.add ? s0.f : -1;
+      F.files.forEach((fn, fi) => { fels[fi].textContent = ''; acc[fi].forEach((ln, li) => { fels[fi].append(h('div', { class: 'fs-ln' + (fi === newFile && li >= acc[fi].length - newCount ? ' new' : '') }, ln)); }); if (!acc[fi].length) fels[fi].append(h('div', { class: 'fs-ln fs-empty' }, '(فاضي لسا)')); });
+      term.style.display = showTerm ? '' : 'none';
+      say.textContent = cur === 0 ? 'اضغط "التالي" وشوف كل سطر وين بيروح، وليش.' : F.steps[cur - 1].s;
+      cnt.textContent = 'خطوة ' + cur + ' من ' + F.steps.length;
+    }
+    const bB = h('button', { type: 'button', class: 'cs-btn' }, '⏮ رجوع'), bN = h('button', { type: 'button', class: 'cs-btn main' }, 'التالي ⏭'), bR = h('button', { type: 'button', class: 'cs-btn' }, '↺ من الأول');
+    bB.addEventListener('click', () => { if (cur > 0) { cur--; render(); } });
+    bN.addEventListener('click', () => { if (cur < F.steps.length) { cur++; render(); } });
+    bR.addEventListener('click', () => { cur = 0; render(); });
+    w.append(h('div', { class: 'ms-t' }, '📁 ' + F.title), cnt, fbox, term, say, h('div', { class: 'ms-ctl' }, bB, bN, bR));
+    render(); return w;
+  }
   function memView(M) {
     const w = h('div', { class: 'ms' });
     let cur = 0, predict = false, picked = new Set(), pending = false, score = [0, 0];
@@ -1430,7 +1498,7 @@ function mount(el, DATA, E) {
     w.append(topbar(l.id + '  ' + l.title, () => go({ name: 'home', unit: l.unit })));
     w.append(h('div', { class: 'cs-lead', html: rich(l.goal || '') }));
     if (l.narr || l.audio || (l.paras && l.paras.length)) w.append(narration(l));
-    const blocks = h('div', null); l.learn.forEach(b => blocks.append(blockView(b, l))); if (MEM[l.id]) { blocks.append(h('h2', { class: 'cs-h2' }, '🧠 شوف الذاكرة خطوة خطوة')); MEM[l.id].forEach(m => blocks.append(memView(m))); } w.append(blocks);
+    const blocks = h('div', null); l.learn.forEach(b => blocks.append(blockView(b, l))); if (MEM[l.id]) { blocks.append(h('h2', { class: 'cs-h2' }, '🧠 شوف الذاكرة خطوة خطوة')); MEM[l.id].forEach(m => blocks.append(memView(m))); } if (FILES[l.id]) { blocks.append(h('h2', { class: 'cs-h2' }, '📁 تقسيم الملفات خطوة خطوة')); FILES[l.id].forEach(f => blocks.append(filesView(f))); } w.append(blocks);
     w._auto = true; w.append(h('h2', { class: 'cs-h2' }, 'تدرّب (' + l.qs.length + ' سؤال): جاوب وشوف التصحيح فورا'));
     l.qs.forEach((q, qi) => w.append(qCard(q, qi, { key: qKey(l.id, qi), onResult: () => { const s = lessonScore(l); const el2 = w.querySelector('.cs-score'); if (el2) el2.textContent = s + ' / ' + l.qs.length; } })));
     w.append(h('div', { class: 'cs-scorebar' }, 'نتيجتك بالدرس: ', h('b', { class: 'cs-score' }, lessonScore(l) + ' / ' + l.qs.length), ' (الإتقان من 70%)'));
@@ -1482,8 +1550,8 @@ function mount(el, DATA, E) {
   function allQs() { const a = []; DATA.lessons.forEach(l => l.qs.forEach((q, i) => a.push({ q, key: qKey(l.id, i), unit: l.unit, lid: l.id }))); Object.keys(DATA.interview || {}).forEach(u => (DATA.interview[u] || []).forEach((q, i) => a.push({ q, key: 'iv' + u + '#' + i, unit: u, lid: 'مقابلة' }))); return a; }
   function missedKeys() { return allQs().filter(x => prog.q[x.key] === 0).map(x => x.key); }
   function mistakesView() {
-    const u = view.unit; const w = h('div', null); w.append(topbar('❌ أخطائي', () => go({ name: 'home', unit: u })));
-    const ms = allQs().filter(x => prog.q[x.key] === 0);
+    const u = view.unit; const w = h('div', null); w.append(topbar('❌ أخطائي' + (u ? ' — الوحدة ' + u : ''), () => go({ name: 'home', unit: u })));
+    const ms = allQs().filter(x => (!u || x.unit === u) && prog.q[x.key] === 0);
     w.append(h('p', { class: 'cs-lead' }, ms.length ? 'هاي الأسئلة اللي غلطت فيها. حلها من جديد آخر كل يوم. اللي بتصيبه بيختفي من القائمة.' : 'ما في أخطاء مسجلة 🎉 (أو لسا ما جاوبت). ارجع للدروس والامتحان التجريبي.'));
     ms.forEach((x, i) => w.append(qCard(x.q, i, { key: x.key, num: i + 1 })));
     return w;
@@ -1497,8 +1565,15 @@ function mount(el, DATA, E) {
     return w;
   }
   function reviewView() {
-    const u = DATA.units.find(x => x.id === view.unit); const w = h('div', null); w.append(topbar('🌙 مراجعة ' + u.short, () => go({ name: 'home', unit: u.id })));
-    w.append(h('p', { class: 'cs-lead' }, 'خمس دقايق: اقرأ النقاط، بعدين جاوب 5 أسئلة سريعة.'));
+    const u = DATA.units.find(x => x.id === view.unit); const w = h('div', null); w.append(topbar('🔁 مراجعة ' + u.short, () => go({ name: 'home', unit: u.id })));
+    w.append(h('p', { class: 'cs-lead' }, 'راجع بترتيب: أولا أسئلتك الغلط مرتبة حسب الدرس، بعدين بطاقات التذكير، بالآخر 5 أسئلة سريعة.'));
+    const bad = allQs().filter(x => x.unit === u.id && prog.q[x.key] === 0);
+    w.append(h('h2', { class: 'cs-h2' }, '❌ نقاط ضعفك بالوحدة (' + bad.length + ')'));
+    if (!bad.length) w.append(h('div', { class: 'cs-call tip' }, 'ما في أسئلة غلط مسجلة بهالوحدة. حل أسئلة الدروس أو اختبار الوحدة، وأي سؤال تغلط فيه بيرجع يظهر هون.'));
+    let lastL = null; bad.forEach((x, i) => { if (x.lid !== lastL) { lastL = x.lid; const lo = lessonsById[x.lid]; w.append(h('div', { class: 'cs-h3' }, 'درس ' + x.lid + (lo ? ' — ' + lo.title : ''))); } w.append(qCard(x.q, i, { key: x.key, num: i + 1 })); });
+    const recs = []; DATA.lessons.filter(l => l.unit === u.id).forEach(l => (l.learn || []).forEach(b => { if (b.recall) recs.push({ lid: l.id, r: b.recall }); }));
+    if (recs.length) { w.append(h('h2', { class: 'cs-h2' }, '🧠 بطاقات التذكير (اسمعها بالصوت)')); let lr = null; recs.forEach(x => { if (x.lid !== lr) { lr = x.lid; w.append(h('div', { class: 'cs-h3' }, 'درس ' + x.lid)); } const r = recallView(x.r); if (r) w.append(r); }); }
+    w.append(h('h2', { class: 'cs-h2' }, '✅ نقاط الوحدة باختصار'));
     (u.review || ['المراجعة بتجي مع إصدار هذا الفصل.']).forEach(x => w.append(h('div', { class: 'cs-call tip', html: rich(x) })));
     const pool = allQs().filter(x => x.unit === u.id && (x.q.type === 'predict' || x.q.type === 'mcq')); const r = rng(Date.now() & 0xffff); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     w.append(h('h2', { class: 'cs-h2' }, 'أسئلة سريعة')); pool.slice(0, 5).forEach((x, i) => w.append(qCard(x.q, i, { key: x.key, num: i + 1 })));
@@ -1506,9 +1581,11 @@ function mount(el, DATA, E) {
   }
   const EX_SECTIONS = [['predict', 6, 'A) توقع الناتج / تتبع الـ objects'], ['bug', 3, 'B) اكتشف الخطأ'], ['fill', 3, 'C) أكمل الكود'], ['type', 2, 'D) اكتب الكود'], ['mcq', 2, 'E) أسئلة مفاهيم']];
   function examView() {
-    const w = h('div', null); w.append(topbar('⏱ امتحان تجريبي', () => go({ name: 'home', unit: view.unit })));
+    const w = h('div', null); w.append(topbar('⏱ امتحان تجريبي' + (view.exam && view.exam.scope ? ' — Ch' + view.exam.scope + ' بس' : ' — كل الفصول'), () => go({ name: 'home', unit: view.unit })));
     if (!view.exam) {
-      w.append(h('p', { class: 'cs-lead', html: rich('امتحان بنفس أسلوب الامتحان: **16 سؤال، 30 دقيقة**، من كل الفصول المتاحة. بدون مساعدة. بالآخر بتشوف علامتك لكل فصل ونقاط ضعفك.') }));
+      const scopeAll = DATA.units.map(x => 'Ch' + x.id).join('، ');
+      w.append(h('p', { class: 'cs-lead', html: rich('امتحان بنفس أسلوب الامتحان: **16 سؤال، 30 دقيقة**. **النطاق: كل فصول هالصفحة (' + scopeAll + ')** — يعني ممكن يجيك سؤال من فصل لسا ما درسته. لو بدك فصل واحد بس، اختاره من الأزرار تحت. بدون مساعدة، وبالآخر بتشوف علامتك ونقاط ضعفك.') }));
+      const per = h('div', { class: 'cs-tests' }); DATA.units.forEach(u2 => per.append(h('button', { type: 'button', class: 'cs-btn wide', onclick: () => { startExam(false, u2.id); } }, '⏱ امتحان ' + u2.short + ' بس (10 أسئلة، 15 دقيقة)'))); w.append(per);
       if (prog.exams.length) w.append(h('div', { class: 'cs-hint' }, 'محاولاتك السابقة: ' + prog.exams.map(e => e.score).join(' ، ')));
       w.append(h('button', { type: 'button', class: 'cs-btn main wide', onclick: () => { startExam(); } }, 'ابدأ (16 سؤال، 30 دقيقة)')); w.append(h('button', { type: 'button', class: 'cs-btn wide', onclick: () => { startExam(true); } }, 'امتحان كامل (32 سؤال، 60 دقيقة)')); return w;
     }
@@ -1532,10 +1609,11 @@ function mount(el, DATA, E) {
     tick(); examTimer = setInterval(tick, 1000);
     return w;
   }
-  function startExam(full) {
-    const r = rng(Date.now() & 0xffffff); const pool = allQs(); const picked = []; const used = new Set();
-    EX_SECTIONS.forEach(([t, n0, label]) => { const n = full ? n0 * 2 : n0; const c = pool.filter(x => x.q.type === t && !used.has(x.key)); for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; } c.slice(0, n).forEach(x => { used.add(x.key); picked.push(Object.assign({ sec: label }, x)); }); });
-    view = { name: 'exam', unit: view.unit, exam: { qs: picked, end: Date.now() + (full ? 60 : 30) * 60000 } }; render(); try { root.scrollTo(0, 0); } catch (e) { }
+  function startExam(full, onlyUnit) {
+    const r = rng(Date.now() & 0xffffff); const pool = onlyUnit ? allQs().filter(x => x.unit === onlyUnit) : allQs(); const picked = []; const used = new Set();
+    const SECS = onlyUnit ? [['predict', 4, 'A) توقع الناتج / تتبع'], ['bug', 2, 'B) اكتشف الخطأ'], ['fill', 2, 'C) أكمل الكود'], ['type', 1, 'D) اكتب الكود'], ['mcq', 1, 'E) أسئلة سريعة']] : EX_SECTIONS;
+    SECS.forEach(([t, n0, label]) => { const n = onlyUnit ? n0 : (full ? n0 * 2 : n0); const c = pool.filter(x => x.q.type === t && !used.has(x.key)); for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; } c.slice(0, n).forEach(x => { used.add(x.key); picked.push(Object.assign({ sec: label }, x)); }); });
+    view = { name: 'exam', unit: view.unit, exam: { qs: picked, scope: onlyUnit || null, end: Date.now() + (onlyUnit ? 15 : (full ? 60 : 30)) * 60000 } }; render(); try { root.scrollTo(0, 0); } catch (e) { }
   }
   function render() {
     el.innerHTML = ''; const wrap = h('div', { class: 'cs-wrap' });
